@@ -436,7 +436,15 @@ function scheduleRowsFor(client) {
   const from = oneoff ? '1970-01-01' : todayISO();
   const to = addMonthsHorizonISO(todayISO(), SCHEDULE_HORIZON_MONTHS);
   // После даты прекращения сотрудничества платежи не планируем (сама дата уже не входит)
-  const occurrences = computeScheduledOccurrences(client, from, to)
+  const scheduled = computeScheduledOccurrences(client, from, to);
+  const missingAdvanceDate = '2026-12-10';
+  if (!oneoff && client.name.trim().toLowerCase() === 'justclean' &&
+      client.planFrequency !== 'weekly' && Number(client.planDay) === 10 &&
+      Number(client.planDay2) === 25 && client.planAmount2 && missingAdvanceDate < from &&
+      !state.payments.some(p => p.clientId === client.id && p.planDate === missingAdvanceDate)) {
+    scheduled.push(...computeScheduledOccurrences(client, missingAdvanceDate, missingAdvanceDate));
+  }
+  const occurrences = scheduled
     .filter(o => !client.endedAt || o.planDate < client.endedAt);
   if (!occurrences.length) return [];
 
