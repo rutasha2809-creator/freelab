@@ -519,8 +519,8 @@ function inView(p) { return payCur(p) === viewCurrency; }
 // На какой день календаря попадает запись: пока не оплачено — на плановый,
 // как только деньги пришли — на фактический. Календарь показывает движение денег,
 // а не обещания: заплатили 29-го вместо 28-го — запись переезжает на 29-е.
-function dateOf(p) {
-  return p.factDate || p.planDate;
+function calendarDates(p) {
+  return p.factDate && p.factDate !== p.planDate ? [p.planDate, p.factDate] : [p.planDate];
 }
 
 function amountOf(p) {
@@ -837,10 +837,12 @@ function renderPaymentsCalendar() {
 
   const byDay = {};
   state.payments.forEach(p => {
-    const d = new Date(dateOf(p) + 'T00:00:00');
-    if (d.getFullYear() === year && d.getMonth() === month) {
-      (byDay[d.getDate()] ||= []).push(p);
-    }
+    calendarDates(p).forEach(date => {
+      const d = new Date(date + 'T00:00:00');
+      if (d.getFullYear() === year && d.getMonth() === month) {
+        (byDay[d.getDate()] ||= []).push(p);
+      }
+    });
   });
 
   const today = todayISO();
@@ -999,7 +1001,7 @@ function renderDemoBanner() {
 }
 
 function openDayDetail(iso) {
-  const dayPayments = state.payments.filter(p => dateOf(p) === iso);
+  const dayPayments = state.payments.filter(p => calendarDates(p).includes(iso));
   if (!dayPayments.length) return;
   const d = new Date(iso + 'T00:00:00');
   document.getElementById('dayDetailTitle').textContent = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
