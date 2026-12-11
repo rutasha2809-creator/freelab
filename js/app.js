@@ -440,7 +440,7 @@ function scheduleRowsFor(client, throughDate, rebuildFrom) {
   // После даты прекращения сотрудничества платежи не планируем (сама дата уже не входит)
   const scheduled = computeScheduledOccurrences(client, from, to);
   const missingAdvanceDate = '2026-12-10';
-  if (!oneoff && client.name.trim().toLowerCase() === 'justclean' &&
+  if (!oneoff && client.name.replace(/\s+/g, '').toLowerCase() === 'justclean' &&
       client.planFrequency !== 'weekly' && Number(client.planDay) === 10 &&
       Number(client.planDay2) === 25 && client.planAmount2 && missingAdvanceDate < from && missingAdvanceDate <= to &&
       (!client.planDate || client.planDate <= missingAdvanceDate) &&
