@@ -441,8 +441,8 @@ function scheduleRowsFor(client, throughDate, rebuildFrom) {
   const scheduled = computeScheduledOccurrences(client, from, to);
   const missingAdvanceDate = '2026-12-10';
   if (!oneoff && client.name.replace(/\s+/g, '').toLowerCase() === 'justclean' &&
-      client.planFrequency !== 'weekly' && Number(client.planDay) === 10 &&
-      Number(client.planDay2) === 25 && client.planAmount2 && missingAdvanceDate < from && missingAdvanceDate <= to &&
+      client.planFrequency !== 'weekly' &&
+      [Number(client.planDay), Number(client.planDay2)].sort((a, b) => a - b).join() === '10,25' && client.planAmount2 && missingAdvanceDate < from && missingAdvanceDate <= to &&
       (!client.planDate || client.planDate <= missingAdvanceDate) &&
       !state.payments.some(p => p.clientId === client.id && p.planDate === missingAdvanceDate)) {
     scheduled.push(...computeScheduledOccurrences(client, missingAdvanceDate, missingAdvanceDate));
