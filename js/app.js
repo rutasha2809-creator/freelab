@@ -429,18 +429,21 @@ function computeScheduledOccurrences(client, fromISO, toISO_) {
 
 // Строки недостающих автосозданных платежей клиента на горизонт вперёд
 // (уже существующие, в т.ч. добавленные вручную, не трогаем)
-function scheduleRowsFor(client) {
+function scheduleRowsFor(client, throughDate, rebuildFrom) {
   const oneoff = client.type === 'oneoff';
   if (!(oneoff || client.type === 'recurring') || !client.planAmount) return [];
   // У разового проекта даты могут быть и прошедшими (аванс уже получен) — создаём их тоже
-  const from = oneoff ? '1970-01-01' : todayISO();
-  const to = addMonthsHorizonISO(todayISO(), SCHEDULE_HORIZON_MONTHS);
+  // У регулярного клиента planDate задаёт начало текущих условий.
+  const start = rebuildFrom || todayISO();
+  const from = oneoff ? '1970-01-01' : (client.planDate > start ? client.planDate : start);
+  const to = throughDate || addMonthsHorizonISO(from > todayISO() ? from : todayISO(), SCHEDULE_HORIZON_MONTHS);
   // После даты прекращения сотрудничества платежи не планируем (сама дата уже не входит)
   const scheduled = computeScheduledOccurrences(client, from, to);
   const missingAdvanceDate = '2026-12-10';
   if (!oneoff && client.name.trim().toLowerCase() === 'justclean' &&
       client.planFrequency !== 'weekly' && Number(client.planDay) === 10 &&
-      Number(client.planDay2) === 25 && client.planAmount2 && missingAdvanceDate < from &&
+      Number(client.planDay2) === 25 && client.planAmount2 && missingAdvanceDate < from && missingAdvanceDate <= to &&
+      (!client.planDate || client.planDate <= missingAdvanceDate) &&
       !state.payments.some(p => p.clientId === client.id && p.planDate === missingAdvanceDate)) {
     scheduled.push(...computeScheduledOccurrences(client, missingAdvanceDate, missingAdvanceDate));
   }
@@ -465,12 +468,12 @@ function scheduleRowsFor(client) {
 // upsert + ignoreDuplicates: если та же запись (клиент/дата/тип) уже есть в базе
 // (например, из-за параллельной загрузки), она просто не будет продублирована.
 // Возвращает, сколько записей реально добавлено
-async function insertScheduleRows(rows) {
+async function insertScheduleRows(rows, reportError = false) {
   if (!rows.length) return 0;
   const { data, error } = await sb.from('payments')
     .upsert(rows, { onConflict: 'client_id,plan_date,task,auto_generated', ignoreDuplicates: true })
     .select();
-  if (error) { console.error(error); return 0; }
+  if (error) { if (reportError) throw error; console.error(error); return 0; }
   state.payments.push(...(data || []).map(rowToPayment));
   return (data || []).length;
 }
@@ -481,7 +484,7 @@ async function syncClientSchedule(client) {
 
 // Все клиенты одним запросом, а не по запросу на каждого — так старт не ждёт цепочку обращений к серверу
 async function syncAllSchedules() {
-  return insertScheduleRows(state.clients.flatMap(scheduleRowsFor));
+  return insertScheduleRows(state.clients.flatMap(client => scheduleRowsFor(client)));
 }
 
 // Удаляет ещё не наступившие и не оплаченные автосозданные платежи клиента
@@ -1775,6 +1778,10 @@ document.getElementById('clientCurrency').addEventListener('change', updatePlanD
 
 function openClientModal(editId) {
   clientForm.reset();
+  const effective = document.getElementById('clientEffectiveDate');
+  effective.parentElement.hidden = !editId || getClient(editId).type !== 'recurring';
+  effective.value = todayISO();
+  effective.required = !effective.parentElement.hidden;
   document.getElementById('clientCurrency').value = mainCurrency;
   document.getElementById('clientId').value = editId || '';
   if (editId) {
@@ -1786,7 +1793,7 @@ function openClientModal(editId) {
     document.getElementById('clientPlanAmount').value = c.planAmount ?? '';
     document.getElementById('clientPlanDay').value = c.planDay ?? '';
     document.getElementById('clientPlanWeekday').value = c.planWeekday ?? '1';
-    document.getElementById('clientPlanDate').value = c.planDate ?? '';
+    document.getElementById('clientPlanDate').value = c.type === 'oneoff' ? c.planDate || '' : '';
     document.getElementById('clientPlanAmount2').value = c.planAmount2 ?? '';
     document.getElementById('clientPlanDay2').value = c.planDay2 ?? '';
     setClientTypeUI(c.type);
@@ -1847,24 +1854,31 @@ clientForm.addEventListener('submit', async e => {
   if (!name) return;
 
   const draft = { name, type, tasksDesc, planAmount, planDay, planFrequency, planWeekday, planDate, planAmount2: oneoffSplit ? planAmount2One : planAmount2, planDate2, planDay2, currency: document.getElementById('clientCurrency').value, contract, taxRate };
+  const recurringEdit = prevClient?.type === 'recurring' && type === 'recurring';
+  const scheduleChanged = !recurringEdit || ['planDay', 'planDay2', 'planAmount', 'planAmount2', 'planFrequency', 'planWeekday']
+    .some(key => draft[key] !== prevClient[key]);
+  if (recurringEdit) draft.planDate = scheduleChanged ? document.getElementById('clientEffectiveDate').value : prevClient.planDate;
   const row = clientToRow(draft);
 
   try {
     let savedClient;
     if (id) {
+      if (recurringEdit && scheduleChanged && draft.planDate > todayISO()) {
+        await insertScheduleRows(scheduleRowsFor(prevClient, addDaysISO(draft.planDate, -1)), true);
+      }
       const { error } = await sb.from('clients').update(row).eq('id', id);
       if (error) throw error;
       savedClient = getClient(id);
       Object.assign(savedClient, draft);
       // Разовый проект: пересобираем все неоплаченные автоплатежи, в т.ч. с прошедшей датой
-      await clearFutureAutoPayments(id, type === 'oneoff' ? '1970-01-01' : undefined);
+      if (scheduleChanged) await clearFutureAutoPayments(id, recurringEdit ? draft.planDate : type === 'oneoff' ? '1970-01-01' : undefined);
     } else {
       const { data, error } = await sb.from('clients').insert(row).select().single();
       if (error) throw error;
       savedClient = rowToClient(data);
       state.clients.push(savedClient);
     }
-    await syncClientSchedule(savedClient);
+    if (scheduleChanged) await insertScheduleRows(scheduleRowsFor(savedClient, null, recurringEdit ? draft.planDate : null), true);
     const back = (!id && paymentReturnDraft) ? paymentReturnDraft : null;
     paymentReturnDraft = null;
     closeModals();
