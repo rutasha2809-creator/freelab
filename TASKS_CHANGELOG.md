@@ -12,3 +12,6 @@
 - Только после согласия владельца применить `sql/001_regular_tasks.sql` и опубликовать код через существующий репозиторий `rutasha2809-creator/freelab`, ветка main.
 - SQL добавляет только fl_task_templates, fl_task_occurrences и функции tasks. Старые таблицы не изменяет; client_id хранится со снимком имени, чтобы история сохранялась после удаления клиента; создание новых задач для завершенных клиентов запрещено.
 - Первые шаблоны сверить с Наталией: CleanHub разнесение выписок ежедневно 11:00 (уточнить постоянное правило по воскресеньям), Just Clean ежедневная работа с выписками; математическая школа еженедельно по актам, детский центр Евгении еженедельно (день согласовать). Не создавать неподтверждённые даты/суммы платежей. Это список задач, а не внешний сервис напоминаний.
+
+## Production migration verification
+27.12.2026: migration applied after owner approval and verified financial snapshot. All existing clients and payments data hashes and counts match before/after; task RLS enabled, five functions installed, authenticated read/RPC permissions verified, direct write and anonymous read denied. Snapshot kept outside Git. No financial records changed.
