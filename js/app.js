@@ -1631,6 +1631,7 @@ document.getElementById('btnReminders')?.addEventListener('click', async () => {
 });
 
 function renderAll() {
+  window.FreeLabTasks?.configure(sb, loadedForUserId, state.clients);
   saveCache();
   syncRemindersUI();
   scheduleReminders();
@@ -2968,12 +2969,14 @@ function showApp(session) {
     } else {
       renderSkeleton();
     }
+    window.FreeLabTasks?.configure(sb, session.user.id, cached?.clients || []);
     fetchState();
     maybeAskName(session);
   }
 }
 
 function showAuth() {
+  window.FreeLabTasks?.reset();
   appEl.hidden = true;
   authScreenEl.hidden = false;
   authForm.hidden = false;
@@ -2983,6 +2986,7 @@ function showAuth() {
 }
 
 function showRecovery() {
+  window.FreeLabTasks?.reset();
   appEl.hidden = true;
   authScreenEl.hidden = false;
   authForm.hidden = true;

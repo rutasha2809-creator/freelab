@@ -16,7 +16,7 @@
   } catch (e) {}
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
-<link rel="stylesheet" href="css/styles.css?v=60">
+<link rel="stylesheet" href="css/styles.css?v=61">
 <script src="js/vendor/supabase.js?v=1"></script>
 </head>
 <body data-view="dashboard">
@@ -299,6 +299,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.4" stroke="currentColor" stroke-width="2"/><path d="M3.5 20c0-3.6 2.6-6 5.5-6s5.5 2.4 5.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="9" r="2.6" stroke="currentColor" stroke-width="2"/><path d="M14.5 20c0-2.8 1.8-4.8 4-4.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <span>Клиенты</span>
       </button>
+      <button class="navlink" data-view="tasks"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg><span>Задачи</span></button>
       <button class="navlink" data-view="reports">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <span>Доход</span>
@@ -366,7 +367,43 @@
 
       <div id="taxForecast"></div>
 
+      <div id="flTaskDashboard" hidden><div><strong>Задачи</strong><div class="pageheader__sub" id="flTaskDashSummary"></div></div><button class="btn btn--outline btn--small" id="flTaskDashOpen">Открыть задачи</button></div>
       <div id="paymentsCalendar" class="calendarCard"></div>
+    </section>
+
+
+    <!-- TASKS VIEW -->
+    <section class="view" id="view-tasks">
+      <header class="pageheader"><div><h1>Задачи</h1><div class="pageheader__sub">Регулярные дела по заказчикам</div></div><button class="btn btn--dark" id="flTaskNew">+ Новая задача</button></header>
+      <p class="fl-taskerror" id="flTaskError" role="alert"></p>
+      <p id="flTaskLoading" hidden aria-live="polite">Обновляем задачи…</p>
+      <div class="fl-taskeditor" id="flTaskEditor" hidden>
+        <h2 id="flTaskFormTitle">Новая задача</h2>
+        <form id="flTaskForm"><input type="hidden" id="flTaskId">
+          <label class="field"><span>Заказчик</span><select id="flTaskClient"></select></label>
+          <label class="field"><span>Название задачи</span><input id="flTaskTitle" required maxlength="240" placeholder="Например, разнести выписку"></label>
+          <div class="fl-taskgrid">
+            <label class="field"><span>Периодичность</span><select id="flTaskCadence"><option value="daily">Ежедневно</option><option value="weekdays">По будням</option><option value="weekly">Раз в неделю</option><option value="monthly">Раз в месяц</option><option value="once">Разово</option></select></label>
+            <label class="field" id="flTaskWeekdayWrap" hidden><span>День недели</span><select id="flTaskWeekday"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="7">Воскресенье</option></select></label>
+            <label class="field" id="flTaskMonthdayWrap" hidden><span>Число месяца</span><input id="flTaskMonthday" type="number" min="1" max="31" value="1"></label>
+            <label class="field"><span>Дата начала</span><input id="flTaskStart" type="date" required></label>
+            <label class="field"><span>Время (необязательно)</span><input id="flTaskTime" type="time"></label>
+            <label class="field"><span>Часовой пояс (IANA)</span><input id="flTaskTimezone" required value="Europe/Moscow" list="flTimezones"><datalist id="flTimezones"><option value="Europe/Moscow"><option value="Europe/London"><option value="Europe/Amsterdam"></datalist></label>
+          </div>
+          <div class="fl-taskactions"><button type="submit" class="btn btn--dark">Сохранить</button><button type="button" class="btn btn--outline" id="flTaskCancel">Отмена</button></div>
+        </form>
+      </div>
+      <div class="fl-tasktabs" aria-label="Статус задач">
+        <button class="btn btn--outline btn--small is-active" data-fl-filter="today" aria-pressed="true">Сегодня <b id="flCount-today">0</b></button>
+        <button class="btn btn--outline btn--small" data-fl-filter="overdue" aria-pressed="false">Просрочено <b id="flCount-overdue">0</b></button>
+        <button class="btn btn--outline btn--small" data-fl-filter="done" aria-pressed="false">Выполнено <b id="flCount-done">0</b></button>
+        <button class="btn btn--outline btn--small" data-fl-filter="skipped" aria-pressed="false">Пропущено <b id="flCount-skipped">0</b></button>
+        <button class="btn btn--outline btn--small" id="flTaskRefresh">Обновить</button>
+      </div>
+      <div id="flTaskRows" class="fl-tasklist" aria-live="polite"></div>
+      <h2 class="fl-taskheading">Шаблоны задач</h2>
+      <p class="pageheader__sub">Каждый день формируется отдельно. Пауза и изменения не стирают историю.</p>
+      <div id="flTaskTemplates" class="fl-tasklist"></div>
     </section>
 
     <!-- CLIENTS VIEW -->
@@ -819,6 +856,7 @@
 
 <script src="js/i18n.js?v=11"></script>
 <script src="js/voice.js?v=1"></script>
-<script src="js/app.js?v=67"></script>
+<script src="js/tasks.js?v=2"></script>
+<script src="js/app.js?v=68"></script>
 </body>
 </html>
