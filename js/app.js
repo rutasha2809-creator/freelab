@@ -531,7 +531,7 @@ function inView(p) { return payCur(p) === viewCurrency; }
 // как только деньги пришли — на фактический. Календарь показывает движение денег,
 // а не обещания: заплатили 29-го вместо 28-го — запись переезжает на 29-е.
 function calendarDates(p) {
-  return p.factDate && p.factDate !== p.planDate ? [p.planDate, p.factDate] : [p.planDate];
+  return [p.factDate || p.planDate];
 }
 
 function amountOf(p) {
@@ -881,7 +881,7 @@ function renderPaymentsCalendar() {
       }
     }
     if (iso === today) cls += ' calendarDay--today';
-    cells.push(`<div class="${cls}" ${dayPayments.length ? `data-action="open-day" data-date="${iso}"` : ''}>
+    cells.push(`<div class="${cls}" data-action="open-day" data-date="${iso}">
       <div class="calendarDay__num">${day}</div>
       ${chips}
     </div>`);
@@ -1011,12 +1011,22 @@ function renderDemoBanner() {
   if (el) el.hidden = !hasDemoData();
 }
 
+function openPaymentForCalendarDate(iso) {
+  closeModals();
+  openPaymentModal();
+  if (paymentModal.classList.contains('is-open')) document.getElementById('paymentPlanDate').value = iso;
+}
+
 function openDayDetail(iso) {
   const dayPayments = state.payments.filter(p => calendarDates(p).includes(iso));
-  if (!dayPayments.length) return;
+  if (!dayPayments.length) {
+    openPaymentForCalendarDate(iso);
+    return;
+  }
   const d = new Date(iso + 'T00:00:00');
   document.getElementById('dayDetailTitle').textContent = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
   document.getElementById('dayDetailPayments').innerHTML = dayPayments.map(p => paymentRowHTML(p)).join('');
+  document.getElementById('dayDetailAddPayment').dataset.date = iso;
   document.getElementById('dayDetailModal').classList.add('is-open');
 }
 
@@ -2184,6 +2194,8 @@ document.addEventListener('click', async e => {
     openClientModal();
   } else if (action === 'empty-add-payment') {
     openPaymentModal();
+  } else if (action === 'calendar-add-payment') {
+    openPaymentForCalendarDate(btn.dataset.date);
   } else if (action === 'open-day') {
     openDayDetail(btn.dataset.date);
   } else if (action === 'try-demo') {
